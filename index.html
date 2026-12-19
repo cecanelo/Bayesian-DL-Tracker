@@ -1,0 +1,1976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bayesian Exam Readiness &amp; Test Results Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Top Navigation & Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span id="brand-badge" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-900 text-white font-semibold text-sm">✓</span>
+          <h1 id="app-title" class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Exam Readiness Tracker</h1>
+        </div>
+        <p id="app-subtitle" class="text-xs sm:text-sm text-slate-500 mt-0.5">Track your practice tests and see when you are ready to book</p>
+      </div>
+
+      <!-- Right Controls: Mode Switcher (Nerd only) + Simple / Nerd View Toggle -->
+      <div class="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
+        <div id="nerd-mode-switcher" class="hidden inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200" role="tablist">
+          <button
+            type="button"
+            id="tab-simulated"
+            role="tab"
+            aria-selected="true"
+            onclick="try{window.switchMode('simulated')}catch(e){}"
+            class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all bg-white text-slate-900 shadow-sm cursor-pointer select-none"
+          >
+            Simulated Tests (Rolling 20)
+          </button>
+          <button
+            type="button"
+            id="tab-questionnaires"
+            role="tab"
+            aria-selected="false"
+            onclick="try{window.switchMode('questionnaires')}catch(e){}"
+            class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900 cursor-pointer select-none"
+          >
+            Post-Set-28 Questionnaires
+          </button>
+        </div>
+
+        <div class="inline-flex p-1 bg-slate-900/5 rounded-xl border border-slate-300/80" role="group" aria-label="View complexity mode">
+          <button
+            type="button"
+            id="view-btn-simple"
+            onclick="try{window.switchViewMode('simple')}catch(e){}"
+            class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all bg-slate-900 text-white shadow-sm cursor-pointer select-none"
+          >
+            Simple
+          </button>
+          <button
+            type="button"
+            id="view-btn-nerd"
+            onclick="try{window.switchViewMode('nerd')}catch(e){}"
+            class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900 cursor-pointer select-none"
+          >
+            Nerd
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ========================================================================
+       SIMPLE VIEW (DEFAULT)
+       ======================================================================== -->
+  <main id="simple-view-container" class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <section id="simple-readiness-banner" class="rounded-2xl border p-5 transition-colors bg-amber-50/80 border-amber-200">
+      <div class="flex items-start gap-3.5">
+        <div id="simple-readiness-icon" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-amber-100 text-amber-700 font-bold text-lg">⏳</div>
+        <div class="flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="simple-readiness-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-200/70 text-amber-900">Keep Practicing</span>
+            <span id="simple-window-tag" class="text-xs font-medium text-slate-500">Tracking your last 20 practice tests</span>
+          </div>
+          <h2 id="simple-readiness-headline" class="text-base sm:text-lg font-bold text-slate-900 mt-1">
+            Not ready yet: log your practice tests to track your last 20 attempts
+          </h2>
+          <p id="simple-readiness-description" class="text-xs sm:text-sm text-slate-600 mt-0.5">
+            Goal: pass at least 18 of your last 20 practice tests, with 15 or more passes having 6 or fewer error points.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Estimated Pass Chance</span>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="simple-kpi-chance" class="text-3xl font-bold text-slate-900">50%</span>
+          <span class="text-xs text-slate-500">on your next test</span>
+        </div>
+        <p id="simple-kpi-chance-sub" class="text-xs text-slate-500 mt-2">Based on your recent practice results</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <span id="simple-kpi-passes-label" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Recent Passes (Last 20)</span>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="simple-kpi-passes" class="text-3xl font-bold text-indigo-600">0 / 0</span>
+          <span id="simple-kpi-passes-goal" class="text-xs text-slate-500">goal: 18 / 20</span>
+        </div>
+        <p id="simple-kpi-passes-sub" class="text-xs text-slate-500 mt-2">Passes in your current practice window</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <span id="simple-kpi-clean-label" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Comfortable Passes (≤ 6 pts)</span>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="simple-kpi-clean" class="text-3xl font-bold text-emerald-600">0 / 15</span>
+          <span class="text-xs text-slate-500">with safe buffer</span>
+        </div>
+        <p id="simple-kpi-clean-sub" class="text-xs text-slate-500 mt-2">Passes with plenty of room to spare</p>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-4">
+        <h3 class="text-base font-bold text-slate-900">Log a Practice Test</h3>
+        <span id="simple-rule-hint" class="text-xs text-slate-500">Pass limit: ≤ 10 error points (automatic fail if two 5-pt questions missed)</span>
+      </div>
+
+      <form id="simple-log-form" onsubmit="try{window.handleSimpleAddResult(event)}catch(e){}" class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+        <div class="md:col-span-3">
+          <span class="block text-xs font-semibold text-slate-700 mb-1.5">Outcome</span>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              id="simple-btn-pass"
+              onclick="try{window.setSimpleManualResult(true)}catch(e){}"
+              class="py-3 px-3 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 font-bold text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+            >
+              <span>✓</span> Pass
+            </button>
+            <button
+              type="button"
+              id="simple-btn-fail"
+              onclick="try{window.setSimpleManualResult(false)}catch(e){}"
+              class="py-3 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 font-bold text-sm flex items-center justify-center gap-1.5 hover:bg-slate-50 transition-all cursor-pointer"
+            >
+              <span>✕</span> Fail
+            </button>
+          </div>
+        </div>
+
+        <div class="md:col-span-2">
+          <label for="simple-error-points" class="block text-xs font-semibold text-slate-700 mb-1.5">Error Points</label>
+          <input
+            id="simple-error-points"
+            type="number"
+            min="0"
+            max="110"
+            value="0"
+            required
+            oninput="try{window.syncSimpleFromPoints()}catch(e){}"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-400"
+          />
+        </div>
+
+        <div class="md:col-span-4">
+          <label for="simple-notes" class="block text-xs font-semibold text-slate-700 mb-1.5">
+            Short Note <span class="font-normal text-slate-400">(optional)</span>
+          </label>
+          <input
+            id="simple-notes"
+            type="text"
+            placeholder="e.g., Right-of-way, speed limit, video clip"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400"
+          />
+        </div>
+
+        <div class="md:col-span-3">
+          <button
+            type="submit"
+            class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer"
+          >
+            + Log Test
+          </button>
+        </div>
+
+        <div class="md:col-span-12 flex items-center gap-2 pt-0.5">
+          <input
+            id="simple-two-five-pt"
+            type="checkbox"
+            onchange="try{window.syncSimpleFromPoints()}catch(e){}"
+            class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500 cursor-pointer"
+          />
+          <label for="simple-two-five-pt" class="text-xs text-slate-600 select-none cursor-pointer">
+            Missed two 5-point questions (automatic fail at 10 error points)
+          </label>
+        </div>
+      </form>
+    </section>
+
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+        <div class="mb-3">
+          <h3 class="text-base font-bold text-slate-900">Recent Pass Rate Trend</h3>
+          <p class="text-xs text-slate-500">Your pass percentage across recent practice tests</p>
+        </div>
+        <div class="relative w-full h-60 mt-auto">
+          <canvas id="simple-chart-trend" class="w-full h-full block rounded-xl"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+        <div class="mb-3">
+          <h3 class="text-base font-bold text-slate-900">Error Points per Test</h3>
+          <p class="text-xs text-slate-500">Lower bars mean more room to spare below the pass limit</p>
+        </div>
+        <div class="relative w-full h-60 mt-auto">
+          <canvas id="simple-chart-points" class="w-full h-full block rounded-xl"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Practice Test History</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Your most recent logged tests appear at the top</p>
+        </div>
+        <span id="simple-total-count" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">0 tests</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <th class="py-3 px-4">Test #</th>
+              <th class="py-3 px-4">Result</th>
+              <th class="py-3 px-4">Error Points</th>
+              <th class="py-3 px-4">Margin Status</th>
+              <th class="py-3 px-4">Note</th>
+              <th class="py-3 px-4 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="simple-history-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <button
+        type="button"
+        onclick="try{window.toggleSimpleSettings()}catch(e){}"
+        class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-50/80 transition-colors cursor-pointer"
+        aria-expanded="false"
+        id="simple-settings-toggle"
+      >
+        <div>
+          <span class="text-sm font-bold text-slate-900">Settings, Backup &amp; Reset</span>
+          <span class="block text-xs text-slate-500">Transfer tests across Android files, copy URL-hash backup links, or reset for a new exam</span>
+        </div>
+        <span id="simple-settings-chevron" class="text-slate-400 font-bold text-sm transition-transform">▼</span>
+      </button>
+
+      <div id="simple-settings-panel" class="hidden px-5 pb-5 pt-2 border-t border-slate-100 space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label for="setting-max-pts" class="block text-xs font-semibold text-slate-700 mb-1">Max Error Points to Pass</label>
+            <input id="setting-max-pts" type="number" min="0" max="100" value="10" onchange="try{window.saveSimpleSettings()}catch(e){}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-900" />
+            <p class="text-[11px] text-slate-500 mt-1">Default: 10 error points</p>
+          </div>
+          <div>
+            <label for="setting-safe-pts" class="block text-xs font-semibold text-slate-700 mb-1">Safe Buffer Limit (Comfortable)</label>
+            <input id="setting-safe-pts" type="number" min="0" max="100" value="6" onchange="try{window.saveSimpleSettings()}catch(e){}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-900" />
+            <p class="text-[11px] text-slate-500 mt-1">Default: ≤ 6 error points</p>
+          </div>
+          <div>
+            <label for="setting-window-size" class="block text-xs font-semibold text-slate-700 mb-1">Recent Window Size (Tests)</label>
+            <input id="setting-window-size" type="number" min="5" max="100" value="20" onchange="try{window.saveSimpleSettings()}catch(e){}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-900" />
+            <p class="text-[11px] text-slate-500 mt-1">Default: last 20 tests</p>
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-100 space-y-3">
+          <div>
+            <p class="text-xs font-semibold text-slate-800">Backup, URL-Hash Sync &amp; Transfer Across Updates</p>
+            <p class="text-xs text-slate-500">
+              Your log is mirrored in localStorage, IndexedDB, and an optional #state= URL hash so Android file updates never erase your progress.
+            </p>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <button type="button" onclick="try{window.openBackupModal('copy')}catch(e){}" class="py-2 px-3 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-xs font-semibold text-indigo-700 cursor-pointer">Copy Code</button>
+            <button type="button" onclick="try{window.openBackupModal('paste')}catch(e){}" class="py-2 px-3 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-xs font-semibold text-emerald-700 cursor-pointer">Paste Code</button>
+            <button type="button" onclick="try{window.copyHashShareUrl()}catch(e){}" class="py-2 px-3 rounded-xl border border-sky-200 bg-sky-50/70 hover:bg-sky-100 text-xs font-semibold text-sky-700 cursor-pointer">Copy Hash URL</button>
+            <button type="button" onclick="try{window.exportJSON()}catch(e){}" class="py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer">Export JSON</button>
+            <label class="py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 text-center cursor-pointer">
+              Import JSON
+              <input type="file" accept=".json" onchange="try{window.importJSON(event)}catch(e){}" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold text-slate-800">Start Fresh for a New Exam</p>
+            <p class="text-xs text-slate-500">Clears your logged practice tests so you can track a new exam from scratch.</p>
+          </div>
+          <button type="button" onclick="try{window.promptSimpleNewExamReset()}catch(e){}" class="py-2.5 px-4 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 self-start sm:self-auto cursor-pointer">
+            Reset for a New Exam
+          </button>
+        </div>
+
+        <div id="simple-reset-confirm" class="hidden p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <p class="text-xs font-medium text-rose-900">Clear all logged practice tests and reset settings for a new exam?</p>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="try{window.confirmSimpleNewExamReset()}catch(e){}" class="py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer">Yes, Reset</button>
+            <button type="button" onclick="try{window.cancelSimpleNewExamReset()}catch(e){}" class="py-1.5 px-3 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================================================================
+       NERD VIEW (FULL BAYESIAN ANALYTICAL INTERFACE)
+       ======================================================================== -->
+  <main id="nerd-view-container" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <section id="readiness-banner" class="rounded-2xl border p-5 transition-colors bg-amber-50/80 border-amber-200">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-start gap-3.5">
+          <div id="readiness-icon" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-amber-100 text-amber-700 font-bold text-lg">⏳</div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="readiness-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-200/70 text-amber-900">Keep Practicing</span>
+              <span id="mode-subtitle" class="text-xs font-medium text-slate-500">Tracking last 20 simulated tests • Uniform Beta(1, 1) prior</span>
+            </div>
+            <h2 id="readiness-headline" class="text-base sm:text-lg font-bold text-slate-900 mt-1">Build your 20-test rolling sample to verify exam readiness</h2>
+            <p id="readiness-description" class="text-xs sm:text-sm text-slate-600 mt-0.5">
+              Conservative rule: book once you hit ≥ 18/20 passes (mean ≥ 86.4%), ≥ 15 clean passes (≤ 6 pts), and Pr(θ ≥ 80%) ≥ 80%.
+            </p>
+          </div>
+        </div>
+
+        <div id="two-part-checklist" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 shrink-0">
+          <div id="cond1-card" class="rounded-xl bg-white/90 border border-slate-200/80 px-3.5 py-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-600">1. Rolling Passes</span>
+              <span id="cond1-status" class="text-xs font-bold text-amber-600">0 / 18</span>
+            </div>
+            <div class="text-xs text-slate-500 mt-0.5">Need ≥ 18/20 passes (≥ 86.4% mean)</div>
+          </div>
+          <div id="cond2-card" class="rounded-xl bg-white/90 border border-slate-200/80 px-3.5 py-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-600">2. Clean Margin (≤ 6)</span>
+              <span id="cond2-status" class="text-xs font-bold text-amber-600">0 / 15</span>
+            </div>
+            <div class="text-xs text-slate-500 mt-0.5">Need ≥ 15 passes with ≤ 6 error pts</div>
+          </div>
+          <div id="cond3-card" class="rounded-xl bg-white/90 border border-slate-200/80 px-3.5 py-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-600">3. Pr(θ ≥ 80%)</span>
+              <span id="cond3-status" class="text-xs font-bold text-amber-600">0% / 80%</span>
+            </div>
+            <div class="text-xs text-slate-500 mt-0.5">Need ≥ 80% certainty that θ ≥ 80%</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Posterior Mean E[θ]</span>
+          <span class="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600" id="kpi-beta-params">Beta(1, 1)</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-mean" class="text-3xl font-bold text-slate-900">50.0%</span>
+          <span class="text-xs text-slate-500">next-exam pass prob</span>
+        </div>
+        <p id="kpi-window-summary" class="text-xs text-slate-500 mt-2">0 passes, 0 fails in window</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">95% Credible Interval</span>
+          <span class="text-xs font-medium text-slate-400">θ range</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-ci" class="text-2xl sm:text-3xl font-bold text-slate-900">2.5% – 97.5%</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">95% posterior probability that true skill θ lies here</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <label for="target1-input" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Pr(θ ≥ <span id="target1-label">80</span>%)
+          </label>
+          <div class="flex items-center gap-1">
+            <input id="target1-input" type="number" min="50" max="99" value="80" onchange="try{window.updateDashboard()}catch(e){}" class="w-14 text-right text-xs font-semibold bg-slate-100 border border-slate-200 rounded-md px-1.5 py-0.5 text-slate-700" />
+            <span class="text-xs text-slate-400">%</span>
+          </div>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-prob-t1" class="text-3xl font-bold text-indigo-600">20.0%</span>
+          <span class="text-xs text-slate-500">certainty</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">Confidence your true pass rate exceeds target 1</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <label for="target2-input" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Pr(θ ≥ <span id="target2-label">85</span>%)
+          </label>
+          <div class="flex items-center gap-1">
+            <input id="target2-input" type="number" min="50" max="99" value="85" onchange="try{window.updateDashboard()}catch(e){}" class="w-14 text-right text-xs font-semibold bg-slate-100 border border-slate-200 rounded-md px-1.5 py-0.5 text-slate-700" />
+            <span class="text-xs text-slate-400">%</span>
+          </div>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-prob-t2" class="text-3xl font-bold text-emerald-600">15.0%</span>
+          <span class="text-xs text-slate-500">certainty</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">Confidence your true pass rate exceeds target 2</p>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-4 space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-base font-bold text-slate-900">Log Exam Result</h3>
+          <p id="form-mode-hint" class="text-xs text-slate-500 mt-0.5">Adding to Simulated Tests (updates rolling last-20 window).</p>
+
+          <form id="log-form" onsubmit="try{window.handleAddResult(event)}catch(e){}" class="mt-4 space-y-4">
+            <div id="set-selector-group" class="hidden">
+              <label for="set-label-input" class="block text-xs font-semibold text-slate-700 mb-1">Questionnaire Set #</label>
+              <select id="set-label-input" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800">
+                <option value="Set 3">Set 3 (Remaining)</option>
+                <option value="Set 71">Set 71 (Remaining)</option>
+                <option value="Set 72">Set 72 (Remaining)</option>
+                <option value="Set 73">Set 73 (Remaining)</option>
+                <option value="Set 74">Set 74 (Remaining)</option>
+                <option value="Set 75">Set 75 (Remaining)</option>
+                <option value="Set 76">Set 76 (Remaining)</option>
+                <option value="Custom Set">Other / Custom Set</option>
+              </select>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="error-points-input" class="block text-xs font-semibold text-slate-700">Error Points (0 – 30)</label>
+                <span id="auto-grade-preview" class="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700">Auto: PASS (Clean ≤ 6)</span>
+              </div>
+              <input id="error-points-input" type="number" min="0" max="110" value="0" required oninput="try{window.syncPassFailFromPoints()}catch(e){}" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-900" />
+              <p class="text-[11px] text-slate-500 mt-1">German Class B rule: ≤ 10 error points passes, unless two 5-point questions are missed.</p>
+            </div>
+
+            <div class="flex items-center gap-2.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
+              <input id="two-five-pt-checkbox" type="checkbox" onchange="try{window.syncPassFailFromPoints()}catch(e){}" class="w-4 h-4 rounded border-slate-300 text-slate-900" />
+              <label for="two-five-pt-checkbox" class="text-xs font-medium text-slate-700 select-none cursor-pointer">Missed two 5-point questions (automatic fail at 10 pts)</label>
+            </div>
+
+            <div>
+              <span class="block text-xs font-semibold text-slate-700 mb-1.5">Result</span>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" id="btn-select-pass" onclick="try{window.setManualResult(true)}catch(e){}" class="py-2.5 px-3 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 font-semibold text-sm flex items-center justify-center gap-1.5 cursor-pointer"><span>✓</span> Pass</button>
+                <button type="button" id="btn-select-fail" onclick="try{window.setManualResult(false)}catch(e){}" class="py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 font-semibold text-sm flex items-center justify-center gap-1.5 hover:bg-slate-50 cursor-pointer"><span>✕</span> Fail</button>
+              </div>
+            </div>
+
+            <div>
+              <label for="notes-input" class="block text-xs font-semibold text-slate-700 mb-1">Weak Topics / Notes <span class="font-normal text-slate-400">(optional)</span></label>
+              <input id="notes-input" type="text" placeholder="e.g., Right-of-way, trailer weight, video question" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800 placeholder-slate-400" />
+            </div>
+
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm cursor-pointer">+ Add Test Result</button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">Data &amp; Backup Controls</h3>
+            <span id="demo-status-pill" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Saved Log</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="try{window.openBackupModal('copy')}catch(e){}" class="py-2 px-3 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-xs font-semibold text-indigo-700 cursor-pointer">Copy Backup Code</button>
+            <button type="button" onclick="try{window.openBackupModal('paste')}catch(e){}" class="py-2 px-3 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-xs font-semibold text-emerald-700 cursor-pointer">Paste Backup Code</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="try{window.copyHashShareUrl()}catch(e){}" class="py-2 px-3 rounded-xl border border-sky-200 bg-sky-50/70 hover:bg-sky-100 text-xs font-semibold text-sky-700 cursor-pointer">Copy Hash URL</button>
+            <button type="button" onclick="try{window.exportJSON()}catch(e){}" class="py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer">Export JSON</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="try{window.exportCSV()}catch(e){}" class="py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer">Export CSV</button>
+            <label class="py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 text-center cursor-pointer">
+              Import JSON
+              <input type="file" accept=".json" onchange="try{window.importJSON(event)}catch(e){}" class="hidden" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="try{window.loadDemoData()}catch(e){}" class="py-2 px-3 rounded-xl border border-indigo-200 bg-indigo-50/50 hover:bg-indigo-100 text-xs font-semibold text-indigo-700 cursor-pointer">Load Demo Data</button>
+            <button type="button" onclick="try{window.promptResetMode()}catch(e){}" class="py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-600 cursor-pointer">Clear Current Tab</button>
+          </div>
+          <button type="button" onclick="try{window.promptClearAllData()}catch(e){}" class="w-full py-2 px-3 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-xs font-semibold text-rose-700 cursor-pointer">Clear All Data</button>
+
+          <div id="reset-confirm-box" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
+            <p id="reset-confirm-text" class="text-xs text-rose-800 font-medium">Clear all entries and start from a blank slate?</p>
+            <div class="flex gap-2">
+              <button type="button" onclick="try{window.confirmResetAction()}catch(e){}" class="flex-1 py-1.5 px-2.5 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 cursor-pointer">Yes, Clear</button>
+              <button type="button" onclick="try{window.cancelResetMode()}catch(e){}" class="flex-1 py-1.5 px-2.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-8 space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200 px-5 py-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Chart Reference Target (p)</span>
+            <p class="text-xs text-slate-500">Adjust target pass rate reference line &amp; shaded tail probability across charts</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <input id="chart-target-slider" type="range" min="50" max="95" step="1" value="80" oninput="try{window.syncTargetSlider(this.value)}catch(e){}" class="w-36 sm:w-44 accent-indigo-600 cursor-pointer" />
+            <span id="chart-target-display" class="inline-flex items-center justify-center min-w-[3.25rem] px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-xs border border-indigo-200/70">80%</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">1. Rolling Pass-Rate Trend</h3>
+              <span id="p1-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">Last 20</span>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">Observed pass percentage over time vs. target threshold</p>
+            <div class="relative w-full h-60 mt-auto">
+              <canvas id="chart-rolling-rate" class="w-full h-full block rounded-xl cursor-crosshair"></canvas>
+              <div id="tip-rolling-rate" class="hidden pointer-events-none absolute z-20 px-2.5 py-1.5 rounded-lg bg-slate-900/95 text-white text-[11px] shadow-lg whitespace-nowrap"></div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">2. Posterior Mean &amp; 95% Credible Band</h3>
+              <span id="p2-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">E[θ] &amp; CI</span>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">Bayesian pass probability estimate and 95% uncertainty band per step</p>
+            <div class="relative w-full h-60 mt-auto">
+              <canvas id="chart-posterior-traj" class="w-full h-full block rounded-xl cursor-crosshair"></canvas>
+              <div id="tip-posterior-traj" class="hidden pointer-events-none absolute z-20 px-2.5 py-1.5 rounded-lg bg-slate-900/95 text-white text-[11px] shadow-lg whitespace-nowrap"></div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">3. Error-Points Margin per Test</h3>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700">≤ 6 Clean / ≤ 10 Pass</span>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">Points missed per attempt against clean (6 pt) and fail (10 pt) thresholds</p>
+            <div class="relative w-full h-60 mt-auto">
+              <canvas id="chart-error-points" class="w-full h-full block rounded-xl cursor-crosshair"></canvas>
+              <div id="tip-error-points" class="hidden pointer-events-none absolute z-20 px-2.5 py-1.5 rounded-lg bg-slate-900/95 text-white text-[11px] shadow-lg whitespace-nowrap"></div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">4. Posterior Density Curve p(θ)</h3>
+              <span id="p4-tail-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700">Pr(θ ≥ 80%) = 20.0%</span>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">Current Beta(α, β) belief distribution; shaded area shows Pr(θ ≥ p)</p>
+            <div class="relative w-full h-60 mt-auto">
+              <canvas id="chart-beta-pdf" class="w-full h-full block rounded-xl cursor-crosshair"></canvas>
+              <div id="tip-beta-pdf" class="hidden pointer-events-none absolute z-20 px-2.5 py-1.5 rounded-lg bg-slate-900/95 text-white text-[11px] shadow-lg whitespace-nowrap"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900" id="table-title">Simulated Test History Log</h3>
+          <p class="text-xs text-slate-500 mt-0.5" id="table-subtitle">Showing all logged attempts. Highlighted rows indicate tests inside the active 20-test rolling window.</p>
+        </div>
+        <div class="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200 self-start sm:self-auto">
+          <button type="button" onclick="try{window.setFilter('all')}catch(e){}" id="filter-all" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm cursor-pointer">All</button>
+          <button type="button" onclick="try{window.setFilter('pass')}catch(e){}" id="filter-pass" class="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 cursor-pointer">Passes</button>
+          <button type="button" onclick="try{window.setFilter('fail')}catch(e){}" id="filter-fail" class="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 cursor-pointer">Fails</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <th class="py-3 px-4">Test #</th>
+              <th class="py-3 px-4">Date / Label</th>
+              <th class="py-3 px-4">Result</th>
+              <th class="py-3 px-4">Error Pts</th>
+              <th class="py-3 px-4">Margin Status</th>
+              <th class="py-3 px-4">Window Count</th>
+              <th class="py-3 px-4">Posterior Mean</th>
+              <th class="py-3 px-4">Notes</th>
+              <th class="py-3 px-4 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Diagnostics Footer -->
+  <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-slate-500 space-y-1">
+    <div>
+      Exam Readiness Tracker • Storage Key: <code class="text-slate-700 font-semibold">bayesian_exam_tracker_data</code> •
+      <span id="storage-diag-status" class="font-medium text-emerald-700">Initializing storage check...</span>
+    </div>
+    <div class="text-[11px] text-slate-400">
+      Multi-tier persistence: localStorage + legacy v1–v4 migration + IndexedDB mirror + URL-hash backup support.
+    </div>
+  </footer>
+
+  <!-- Backup / Restore Modal -->
+  <div id="backup-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Backup &amp; Restore Code</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Copy this JSON code to move your log between files or browsers, or paste a code to merge/restore.</p>
+        </div>
+        <button type="button" onclick="try{window.closeBackupModal()}catch(e){}" class="text-slate-400 hover:text-slate-700 text-sm font-bold px-2 py-1 rounded-lg hover:bg-slate-100 cursor-pointer">✕</button>
+      </div>
+      <textarea id="backup-code-textarea" rows="6" placeholder="Paste backup JSON here..." class="w-full rounded-xl border border-slate-300 p-3 text-xs font-mono text-slate-800 bg-slate-50 focus:bg-white"></textarea>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onclick="try{window.copyBackupCodeToClipboard()}catch(e){}" class="py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">Copy Code</button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="try{window.restoreFromBackupCode('merge')}catch(e){}" class="py-2.5 px-3.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold cursor-pointer">Merge &amp; Restore</button>
+          <button type="button" onclick="try{window.restoreFromBackupCode('replace')}catch(e){}" class="py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">Replace &amp; Restore</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * MULTI-TIER PERSISTENCE: localStorage + v1..v4 MIGRATION + IndexedDB + HASH
+     * ============================================================================
+     */
+    const PRIMARY_STORAGE_KEY = 'bayesian_exam_tracker_data';
+    const LEGACY_STORAGE_KEYS = [
+      'bayesian_exam_tracker_v4',
+      'bayesian_exam_tracker_v3',
+      'bayesian_exam_tracker_v2',
+      'bayesian_exam_tracker_v1'
+    ];
+    const IDB_NAME = 'BayesianExamTrackerDB';
+    const IDB_STORE = 'stateStore';
+    const IDB_RECORD_KEY = 'primary_state';
+    const CURRENT_SCHEMA_VERSION = 3;
+
+    let localStorageAvailable = false;
+    let indexedDbAvailable = false;
+    let memoryFallbackStore = {};
+
+    function safeLocalGet(key) {
+      try {
+        if (window.localStorage) {
+          const v = window.localStorage.getItem(key);
+          localStorageAvailable = true;
+          return v;
+        }
+      } catch (e) {
+        localStorageAvailable = false;
+      }
+      return Object.prototype.hasOwnProperty.call(memoryFallbackStore, key) ? memoryFallbackStore[key] : null;
+    }
+
+    function safeLocalSet(key, val) {
+      memoryFallbackStore[key] = val;
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(key, val);
+          localStorageAvailable = true;
+        }
+      } catch (e) {
+        localStorageAvailable = false;
+      }
+    }
+
+    function openTrackerDB() {
+      return new Promise((resolve, reject) => {
+        try {
+          if (!window.indexedDB) return reject(new Error('No IndexedDB'));
+          const req = window.indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE);
+            }
+          };
+          req.onsuccess = () => {
+            indexedDbAvailable = true;
+            resolve(req.result);
+          };
+          req.onerror = () => reject(req.error);
+        } catch (e) {
+          reject(e);
+        }
+      });
+    }
+
+    async function readIDBState() {
+      try {
+        const db = await openTrackerDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const store = tx.objectStore(IDB_STORE);
+          const req = store.get(IDB_RECORD_KEY);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function writeIDBState(stateObj) {
+      try {
+        const db = await openTrackerDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          const store = tx.objectStore(IDB_STORE);
+          const req = store.put(stateObj, IDB_RECORD_KEY);
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+        indexedDbAvailable = true;
+      } catch (e) {
+        // IndexedDB optional mirror on restricted contexts
+      }
+    }
+
+    function encodeHashState(stateObj) {
+      try {
+        const json = JSON.stringify(stateObj);
+        const bytes = new TextEncoder().encode(json);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        const b64 = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        if (b64.length > 24000) return null;
+        return '#state=' + b64;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function decodeHashState() {
+      try {
+        const h = window.location.hash || '';
+        const match = h.match(/state=([A-Za-z0-9\-_]+)/);
+        if (!match) return null;
+        let b64 = match[1].replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) b64 += '=';
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const json = new TextDecoder().decode(bytes);
+        return JSON.parse(json);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function createInitialState() {
+      return {
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        updatedAt: new Date().toISOString(),
+        viewMode: 'simple',
+        activeMode: 'simulated',
+        filter: 'all',
+        isDemoData: false,
+        simpleSettings: { maxErrorPoints: 10, safeMarginPoints: 6, windowSize: 20 },
+        questionnaireBasePasses: 32,
+        questionnaireBaseFails: 11,
+        questionnaireTests: [
+          { id: 'q_final_1', label: 'Set 3', date: 'Completed', errorPoints: 4, twoFivePtErrors: false, passed: true, notes: 'Final 7 block (1/7)' },
+          { id: 'q_final_2', label: 'Set 71', date: 'Completed', errorPoints: 6, twoFivePtErrors: false, passed: true, notes: 'Final 7 block (2/7)' },
+          { id: 'q_final_3', label: 'Set 72', date: 'Completed', errorPoints: 13, twoFivePtErrors: false, passed: false, notes: 'Final 7 block (3/7) — Fail' },
+          { id: 'q_final_4', label: 'Set 73', date: 'Completed', errorPoints: 3, twoFivePtErrors: false, passed: true, notes: 'Final 7 block (4/7)' },
+          { id: 'q_final_5', label: 'Set 74', date: 'Completed', errorPoints: 5, twoFivePtErrors: false, passed: true, notes: 'Final 7 block (5/7)' },
+          { id: 'q_final_6', label: 'Set 75', date: 'Completed', errorPoints: 12, twoFivePtErrors: false, passed: false, notes: 'Final 7 block (6/7) — Fail' },
+          { id: 'q_final_7', label: 'Set 76', date: 'Completed', errorPoints: 4, twoFivePtErrors: false, passed: true, notes: 'Final 7 block (7/7)' }
+        ],
+        simulatedTests: []
+      };
+    }
+
+    function createBlankState() {
+      return {
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        updatedAt: new Date().toISOString(),
+        viewMode: appState ? appState.viewMode : 'simple',
+        activeMode: 'simulated',
+        filter: 'all',
+        isDemoData: false,
+        simpleSettings: { maxErrorPoints: 10, safeMarginPoints: 6, windowSize: 20 },
+        questionnaireBasePasses: 32,
+        questionnaireBaseFails: 11,
+        questionnaireTests: [],
+        simulatedTests: []
+      };
+    }
+
+    function createDemoState() {
+      const base = createInitialState();
+      base.isDemoData = true;
+      base.simulatedTests = [
+        { id: 's_demo_1', label: 'Sim #1', date: 'Demo', errorPoints: 12, twoFivePtErrors: false, passed: false, notes: 'Warm-up' },
+        { id: 's_demo_2', label: 'Sim #2', date: 'Demo', errorPoints: 6, twoFivePtErrors: false, passed: true, notes: 'Clean pass' },
+        { id: 's_demo_3', label: 'Sim #3', date: 'Demo', errorPoints: 4, twoFivePtErrors: false, passed: true, notes: 'Clean pass' },
+        { id: 's_demo_4', label: 'Sim #4', date: 'Demo', errorPoints: 3, twoFivePtErrors: false, passed: true, notes: 'Clean pass' },
+        { id: 's_demo_5', label: 'Sim #5', date: 'Demo', errorPoints: 5, twoFivePtErrors: false, passed: true, notes: 'Clean pass' }
+      ];
+      return base;
+    }
+
+    function normalizeTestEntry(entry, idx, prefix) {
+      if (!entry || typeof entry !== 'object') return null;
+      const pts = Math.max(0, Number.isFinite(Number(entry.errorPoints)) ? parseInt(entry.errorPoints, 10) : 0);
+      const twoFive = Boolean(entry.twoFivePtErrors);
+      const passed = typeof entry.passed === 'boolean' ? entry.passed : (pts <= 10 && !twoFive);
+      return {
+        id: typeof entry.id === 'string' && entry.id.trim() ? entry.id : `${prefix}_${idx}_${Date.now()}`,
+        label: typeof entry.label === 'string' && entry.label.trim() ? entry.label : `${prefix === 'sim' ? 'Sim' : 'Set'} #${idx + 1}`,
+        date: typeof entry.date === 'string' && entry.date.trim() ? entry.date : 'Saved',
+        errorPoints: pts,
+        twoFivePtErrors: twoFive,
+        passed,
+        notes: typeof entry.notes === 'string' ? entry.notes : ''
+      };
+    }
+
+    function normalizeState(rawObj) {
+      const base = createInitialState();
+      if (!rawObj || typeof rawObj !== 'object') return base;
+      const rawSim = Array.isArray(rawObj.simulatedTests) ? rawObj.simulatedTests : [];
+      const normSim = rawSim.map((item, idx) => normalizeTestEntry(item, idx, 'sim')).filter(Boolean);
+      const hasQuestArray = Array.isArray(rawObj.questionnaireTests);
+      const normQuest = hasQuestArray
+        ? rawObj.questionnaireTests.map((item, idx) => normalizeTestEntry(item, idx, 'quest')).filter(Boolean)
+        : base.questionnaireTests;
+      const rawSettings = rawObj.simpleSettings && typeof rawObj.simpleSettings === 'object' ? rawObj.simpleSettings : {};
+
+      return {
+        ...base,
+        ...rawObj,
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        viewMode: rawObj.viewMode === 'nerd' ? 'nerd' : 'simple',
+        activeMode: rawObj.activeMode === 'questionnaires' ? 'questionnaires' : 'simulated',
+        filter: ['all', 'pass', 'fail'].includes(rawObj.filter) ? rawObj.filter : 'all',
+        isDemoData: Boolean(rawObj.isDemoData),
+        simpleSettings: {
+          maxErrorPoints: Math.max(0, Math.min(100, parseInt(rawSettings.maxErrorPoints, 10) || 10)),
+          safeMarginPoints: Math.max(0, Math.min(100, parseInt(rawSettings.safeMarginPoints, 10) || 6)),
+          windowSize: Math.max(5, Math.min(100, parseInt(rawSettings.windowSize, 10) || 20))
+        },
+        questionnaireBasePasses: Number.isFinite(Number(rawObj.questionnaireBasePasses)) ? parseInt(rawObj.questionnaireBasePasses, 10) : 32,
+        questionnaireBaseFails: Number.isFinite(Number(rawObj.questionnaireBaseFails)) ? parseInt(rawObj.questionnaireBaseFails, 10) : 11,
+        questionnaireTests: normQuest,
+        simulatedTests: normSim
+      };
+    }
+
+    function mergeTestLists(primaryList, incomingList, relabelSimulated) {
+      const merged = [];
+      const seenIds = new Set();
+      [...primaryList, ...incomingList].forEach(item => {
+        if (!item || seenIds.has(item.id)) return;
+        seenIds.add(item.id);
+        merged.push({ ...item });
+      });
+      if (relabelSimulated) {
+        merged.forEach((item, idx) => { item.label = `Sim #${idx + 1}`; });
+      }
+      return merged;
+    }
+
+    let appState = null;
+    let currentManualPass = true;
+    let simpleManualPass = true;
+    let pendingResetType = null;
+    let latestMetrics = null;
+    let chartHoverMeta = { rollingRate: null, posteriorTraj: null, errorPoints: null, betaPdf: null };
+
+    function loadSyncState() {
+      let primaryState = null;
+      const rawPrimary = safeLocalGet(PRIMARY_STORAGE_KEY);
+      if (rawPrimary) {
+        try { primaryState = normalizeState(JSON.parse(rawPrimary)); } catch (e) { primaryState = null; }
+      }
+
+      const legacyList = [];
+      LEGACY_STORAGE_KEYS.forEach(k => {
+        const raw = safeLocalGet(k);
+        if (!raw) return;
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') legacyList.push(normalizeState(parsed));
+        } catch (e) {}
+      });
+
+      const hashObj = decodeHashState();
+      if (hashObj && typeof hashObj === 'object') {
+        legacyList.unshift(normalizeState(hashObj));
+      }
+
+      if (!primaryState && legacyList.length === 0) {
+        const fresh = createInitialState();
+        safeLocalSet(PRIMARY_STORAGE_KEY, JSON.stringify(fresh));
+        return fresh;
+      }
+
+      let resolved = primaryState ? { ...primaryState } : { ...legacyList[0] };
+      legacyList.forEach(leg => {
+        if (leg.isDemoData && resolved.simulatedTests.length > 0 && !resolved.isDemoData) return;
+        resolved.simulatedTests = mergeTestLists(resolved.simulatedTests, leg.simulatedTests, true);
+        resolved.questionnaireTests = mergeTestLists(resolved.questionnaireTests, leg.questionnaireTests, false);
+        if (leg.simulatedTests.length > 0 && !leg.isDemoData) resolved.isDemoData = false;
+      });
+
+      resolved.schemaVersion = CURRENT_SCHEMA_VERSION;
+      resolved.updatedAt = new Date().toISOString();
+      safeLocalSet(PRIMARY_STORAGE_KEY, JSON.stringify(resolved));
+      return resolved;
+    }
+
+    function syncHashMirror(stateObj) {
+      const hashStr = encodeHashState(stateObj);
+      if (hashStr && window.history && typeof window.history.replaceState === 'function') {
+        try {
+          window.history.replaceState(null, '', hashStr);
+        } catch (e) {}
+      }
+    }
+
+    function updateStorageDiagnostics() {
+      const el = document.getElementById('storage-diag-status');
+      if (!el || !appState) return;
+      const simCount = appState.simulatedTests.length;
+      const questCount = appState.questionnaireTests.length;
+      const tiers = [];
+      if (localStorageAvailable) tiers.push('localStorage');
+      if (indexedDbAvailable) tiers.push('IndexedDB');
+      const tierText = tiers.length ? tiers.join(' + ') : 'memory fallback';
+      el.textContent = `${tierText} (${simCount} simulated, ${questCount} questionnaire logs)`;
+      el.className = tiers.length ? 'font-medium text-emerald-700' : 'font-medium text-amber-700';
+    }
+
+    function saveState() {
+      if (!appState) return;
+      appState.schemaVersion = CURRENT_SCHEMA_VERSION;
+      appState.updatedAt = new Date().toISOString();
+      safeLocalSet(PRIMARY_STORAGE_KEY, JSON.stringify(appState));
+      writeIDBState(appState);
+      syncHashMirror(appState);
+      updateStorageDiagnostics();
+    }
+
+    appState = loadSyncState();
+
+    /**
+     * ============================================================================
+     * BETA-BINOMIAL MATHEMATICAL KERNEL
+     * ============================================================================
+     */
+    function logGamma(z) {
+      const c = [
+        676.5203681218851, -1259.1392167224028, 771.32342877765313,
+        -176.61502916214059, 12.507343278686905, -0.13857109526572012,
+        9.9843695780195716e-6, 1.5056327351493116e-7
+      ];
+      if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * Math.exp(logGamma(1 - z)));
+      z -= 1;
+      let x = 0.99999999999980993;
+      for (let i = 0; i < c.length; i++) x += c[i] / (z + i + 1);
+      const t = z + c.length - 0.5;
+      return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+    }
+
+    function logBeta(a, b) { return logGamma(a) + logGamma(b) - logGamma(a + b); }
+    function betaPDF(x, a, b) {
+      if (x <= 0 || x >= 1) return 0;
+      return Math.exp((a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x) - logBeta(a, b));
+    }
+
+    function betacf(a, b, x) {
+      const MAXIT = 200, EPS = 3e-12, FPMIN = 1e-30;
+      const qab = a + b, qap = a + 1, qam = a - 1;
+      let c = 1, d = 1 - (qab * x) / qap;
+      if (Math.abs(d) < FPMIN) d = FPMIN;
+      d = 1 / d;
+      let h = d;
+      for (let m = 1; m <= MAXIT; m++) {
+        const m2 = 2 * m;
+        let aa = (m * (b - m) * x) / ((qam + m2) * (a + m2));
+        d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d;
+        c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+        h *= d * c;
+        aa = (-(a + m) * (qab + m) * x) / ((a + m2) * (qap + m2));
+        d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d;
+        c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+        const del = d * c;
+        h *= del;
+        if (Math.abs(del - 1) < EPS) break;
+      }
+      return h;
+    }
+
+    function betaCDF(x, a, b) {
+      if (x <= 0) return 0;
+      if (x >= 1) return 1;
+      const bt = Math.exp(logGamma(a + b) - logGamma(a) - logGamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+      if (x < (a + 1) / (a + b + 2)) return (bt * betacf(a, b, x)) / a;
+      return 1 - (bt * betacf(b, a, 1 - x)) / b;
+    }
+
+    function betaQuantile(p, a, b) {
+      if (p <= 0) return 0;
+      if (p >= 1) return 1;
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 60; i++) {
+        const mid = 0.5 * (lo + hi);
+        if (betaCDF(mid, a, b) < p) lo = mid; else hi = mid;
+      }
+      return 0.5 * (lo + hi);
+    }
+
+    /**
+     * ============================================================================
+     * VIEW SWITCHING & SHARED ACTIONS
+     * ============================================================================
+     */
+    window.switchViewMode = function switchViewMode(viewMode) {
+      appState.viewMode = viewMode === 'nerd' ? 'nerd' : 'simple';
+      saveState();
+      const isNerd = appState.viewMode === 'nerd';
+      document.getElementById('simple-view-container').classList.toggle('hidden', isNerd);
+      document.getElementById('nerd-view-container').classList.toggle('hidden', !isNerd);
+      document.getElementById('nerd-mode-switcher').classList.toggle('hidden', !isNerd);
+
+      document.getElementById('view-btn-simple').className = !isNerd
+        ? 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all bg-slate-900 text-white shadow-sm cursor-pointer select-none'
+        : 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900 cursor-pointer select-none';
+      document.getElementById('view-btn-nerd').className = isNerd
+        ? 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all bg-slate-900 text-white shadow-sm cursor-pointer select-none'
+        : 'px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900 cursor-pointer select-none';
+
+      document.getElementById('brand-badge').textContent = isNerd ? 'β' : '✓';
+      document.getElementById('app-title').textContent = isNerd ? 'Bayesian Exam Readiness Tracker' : 'Exam Readiness Tracker';
+      document.getElementById('app-subtitle').textContent = isNerd
+        ? 'Beta-Binomial posterior tracking for German Theory Exam readiness'
+        : 'Track your practice tests and see when you are ready to book';
+
+      if (isNerd) window.switchMode(appState.activeMode);
+      else window.updateSimpleDashboard();
+    };
+
+    window.switchMode = function switchMode(mode) {
+      appState.activeMode = mode === 'questionnaires' ? 'questionnaires' : 'simulated';
+      saveState();
+      const isSim = appState.activeMode === 'simulated';
+      document.getElementById('tab-simulated').setAttribute('aria-selected', isSim ? 'true' : 'false');
+      document.getElementById('tab-questionnaires').setAttribute('aria-selected', !isSim ? 'true' : 'false');
+      document.getElementById('tab-simulated').className = isSim
+        ? 'px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all bg-white text-slate-900 shadow-sm cursor-pointer select-none'
+        : 'px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900 cursor-pointer select-none';
+      document.getElementById('tab-questionnaires').className = !isSim
+        ? 'px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all bg-white text-slate-900 shadow-sm cursor-pointer select-none'
+        : 'px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900 cursor-pointer select-none';
+
+      document.getElementById('set-selector-group').classList.toggle('hidden', isSim);
+      document.getElementById('form-mode-hint').textContent = isSim
+        ? 'Adding to Simulated Tests (updates rolling last-20 window).'
+        : 'Adding to Post-Set-28 Questionnaires (baseline: 32 passes, 11 fails).';
+      window.updateDashboard();
+    };
+
+    window.syncPassFailFromPoints = function syncPassFailFromPoints() {
+      const pts = parseInt(document.getElementById('error-points-input').value, 10) || 0;
+      const twoFive = document.getElementById('two-five-pt-checkbox').checked;
+      const autoPass = pts <= 10 && !twoFive;
+      const badge = document.getElementById('auto-grade-preview');
+      if (autoPass) {
+        badge.textContent = pts <= 6 ? 'Auto: PASS (Clean ≤ 6)' : 'Auto: PASS (Close 7–10)';
+        badge.className = pts <= 6
+          ? 'text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700'
+          : 'text-xs font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700';
+      } else {
+        badge.textContent = twoFive ? 'Auto: FAIL (Two 5-pt)' : 'Auto: FAIL (> 10 pts)';
+        badge.className = 'text-xs font-semibold px-2 py-0.5 rounded-md bg-rose-50 text-rose-700';
+      }
+      window.setManualResult(autoPass);
+    };
+
+    window.setManualResult = function setManualResult(passed) {
+      currentManualPass = passed;
+      document.getElementById('btn-select-pass').className = passed
+        ? 'py-2.5 px-3 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 font-semibold text-sm flex items-center justify-center gap-1.5 cursor-pointer'
+        : 'py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 font-semibold text-sm flex items-center justify-center gap-1.5 hover:bg-slate-50 cursor-pointer';
+      document.getElementById('btn-select-fail').className = !passed
+        ? 'py-2.5 px-3 rounded-xl border-2 border-rose-600 bg-rose-50 text-rose-800 font-semibold text-sm flex items-center justify-center gap-1.5 cursor-pointer'
+        : 'py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 font-semibold text-sm flex items-center justify-center gap-1.5 hover:bg-slate-50 cursor-pointer';
+    };
+
+    window.handleAddResult = function handleAddResult(event) {
+      event.preventDefault();
+      const pts = Math.max(0, parseInt(document.getElementById('error-points-input').value, 10) || 0);
+      const twoFive = document.getElementById('two-five-pt-checkbox').checked;
+      const notes = document.getElementById('notes-input').value.trim();
+      const todayStr = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+      if (appState.activeMode === 'simulated') {
+        appState.simulatedTests.push({
+          id: 'sim_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          label: `Sim #${appState.simulatedTests.length + 1}`,
+          date: todayStr,
+          errorPoints: pts,
+          twoFivePtErrors: twoFive,
+          passed: currentManualPass,
+          notes
+        });
+      } else {
+        appState.questionnaireTests.push({
+          id: 'quest_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          label: document.getElementById('set-label-input').value,
+          date: todayStr,
+          errorPoints: pts,
+          twoFivePtErrors: twoFive,
+          passed: currentManualPass,
+          notes
+        });
+      }
+
+      appState.isDemoData = false;
+      saveState();
+      document.getElementById('notes-input').value = '';
+      document.getElementById('two-five-pt-checkbox').checked = false;
+      document.getElementById('error-points-input').value = '0';
+      window.syncPassFailFromPoints();
+      showToast(currentManualPass ? 'Pass logged.' : 'Fail logged.', currentManualPass ? 'emerald' : 'rose');
+      window.updateDashboard();
+    };
+
+    window.deleteTestEntry = function deleteTestEntry(id) {
+      if (appState.viewMode === 'simple' || appState.activeMode === 'simulated') {
+        appState.simulatedTests = appState.simulatedTests.filter(t => t.id !== id);
+        appState.simulatedTests.forEach((t, idx) => { t.label = `Sim #${idx + 1}`; });
+      } else {
+        appState.questionnaireTests = appState.questionnaireTests.filter(t => t.id !== id);
+      }
+      saveState();
+      showToast('Entry deleted.', 'slate');
+      if (appState.viewMode === 'simple') window.updateSimpleDashboard();
+      else window.updateDashboard();
+    };
+
+    window.setFilter = function setFilter(filter) {
+      appState.filter = filter;
+      ['all', 'pass', 'fail'].forEach(f => {
+        document.getElementById(`filter-${f}`).className = f === filter
+          ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm cursor-pointer'
+          : 'px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 cursor-pointer';
+      });
+      renderHistoryTable();
+    };
+
+    /**
+     * ============================================================================
+     * NERD VIEW METRICS, CHARTS & TABLE
+     * ============================================================================
+     */
+    function computeMetrics() {
+      const isSim = appState.activeMode === 'simulated';
+      const allTests = isSim ? appState.simulatedTests : appState.questionnaireTests;
+      const priorAlpha = isSim ? 1 : 1 + (appState.questionnaireBasePasses || 32);
+      const priorBeta = isSim ? 1 : 1 + (appState.questionnaireBaseFails || 11);
+
+      const windowTests = isSim ? allTests.slice(-20) : allTests;
+      const winPasses = windowTests.filter(t => t.passed).length;
+      const winFails = windowTests.length - winPasses;
+      const cleanPasses = windowTests.filter(t => t.passed && t.errorPoints <= 6).length;
+
+      const alpha = priorAlpha + winPasses;
+      const beta = priorBeta + winFails;
+      const mean = alpha / (alpha + beta);
+      const ciLow = betaQuantile(0.025, alpha, beta);
+      const ciHigh = betaQuantile(0.975, alpha, beta);
+
+      const trajectory = [];
+      if (isSim) {
+        allTests.forEach((t, idx) => {
+          const slice = allTests.slice(Math.max(0, idx - 19), idx + 1);
+          const p = slice.filter(x => x.passed).length;
+          const f = slice.length - p;
+          const a = 1 + p, b = 1 + f;
+          trajectory.push({
+            step: idx + 1, label: t.label, passed: t.passed, errorPoints: t.errorPoints,
+            windowPasses: p, windowTotal: slice.length, rollingRate: p / slice.length,
+            mean: a / (a + b), ciLow: betaQuantile(0.025, a, b), ciHigh: betaQuantile(0.975, a, b)
+          });
+        });
+      } else {
+        const baseN = (appState.questionnaireBasePasses || 32) + (appState.questionnaireBaseFails || 11);
+        trajectory.push({
+          step: 0, label: 'Set 29–70,77', passed: true, errorPoints: 0,
+          windowPasses: appState.questionnaireBasePasses || 32, windowTotal: baseN,
+          rollingRate: (appState.questionnaireBasePasses || 32) / Math.max(1, baseN),
+          mean: priorAlpha / (priorAlpha + priorBeta),
+          ciLow: betaQuantile(0.025, priorAlpha, priorBeta),
+          ciHigh: betaQuantile(0.975, priorAlpha, priorBeta)
+        });
+        let runP = 0, runF = 0;
+        allTests.forEach((t, idx) => {
+          if (t.passed) runP++; else runF++;
+          const a = priorAlpha + runP, b = priorBeta + runF;
+          const totP = (appState.questionnaireBasePasses || 32) + runP;
+          const totN = baseN + runP + runF;
+          trajectory.push({
+            step: idx + 1, label: t.label, passed: t.passed, errorPoints: t.errorPoints,
+            windowPasses: totP, windowTotal: totN, rollingRate: totP / Math.max(1, totN),
+            mean: a / (a + b), ciLow: betaQuantile(0.025, a, b), ciHigh: betaQuantile(0.975, a, b)
+          });
+        });
+      }
+
+      return { mode: appState.activeMode, allTests, windowTests, winPasses, winFails, cleanPasses, alpha, beta, mean, ciLow, ciHigh, trajectory };
+    }
+
+    window.syncTargetSlider = function syncTargetSlider(val) {
+      const num = Math.max(50, Math.min(95, parseInt(val, 10) || 80));
+      document.getElementById('target1-input').value = num;
+      document.getElementById('chart-target-display').textContent = `${num}%`;
+      window.updateDashboard();
+    };
+
+    window.updateDashboard = function updateDashboard() {
+      const m = computeMetrics();
+      latestMetrics = m;
+
+      const t1Pct = Math.max(50, Math.min(99, parseInt(document.getElementById('target1-input').value, 10) || 80));
+      const t2Pct = Math.max(50, Math.min(99, parseInt(document.getElementById('target2-input').value, 10) || 85));
+      const t1 = t1Pct / 100, t2 = t2Pct / 100;
+
+      document.getElementById('chart-target-slider').value = Math.min(95, t1Pct);
+      document.getElementById('chart-target-display').textContent = `${t1Pct}%`;
+      document.getElementById('target1-label').textContent = t1Pct;
+      document.getElementById('target2-label').textContent = t2Pct;
+
+      const probT1 = 1 - betaCDF(t1, m.alpha, m.beta);
+      const probT2 = 1 - betaCDF(t2, m.alpha, m.beta);
+      const prob80Fixed = 1 - betaCDF(0.80, m.alpha, m.beta);
+
+      document.getElementById('kpi-beta-params').textContent = `Beta(${m.alpha}, ${m.beta})`;
+      document.getElementById('kpi-mean').textContent = `${(m.mean * 100).toFixed(1)}%`;
+      document.getElementById('kpi-window-summary').textContent = m.mode === 'simulated'
+        ? `${m.winPasses} passes, ${m.winFails} fails in last ${m.windowTests.length} simulated tests`
+        : `${m.alpha - 1} total passes, ${m.beta - 1} total fails post-Set-28`;
+      document.getElementById('kpi-ci').textContent = `${(m.ciLow * 100).toFixed(1)}% – ${(m.ciHigh * 100).toFixed(1)}%`;
+      document.getElementById('kpi-prob-t1').textContent = `${(probT1 * 100).toFixed(1)}%`;
+      document.getElementById('kpi-prob-t2').textContent = `${(probT2 * 100).toFixed(1)}%`;
+
+      const demoPill = document.getElementById('demo-status-pill');
+      demoPill.textContent = appState.isDemoData ? 'Demo Active' : 'Saved Log';
+      demoPill.className = appState.isDemoData
+        ? 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700'
+        : 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+
+      const banner = document.getElementById('readiness-banner');
+      const icon = document.getElementById('readiness-icon');
+      const badge = document.getElementById('readiness-badge');
+      const modeSub = document.getElementById('mode-subtitle');
+      const headline = document.getElementById('readiness-headline');
+      const desc = document.getElementById('readiness-description');
+      const checklist = document.getElementById('two-part-checklist');
+
+      if (m.mode === 'simulated') {
+        checklist.classList.remove('hidden');
+        modeSub.textContent = `Tracking last ${m.windowTests.length} of 20 simulated tests • Uniform Beta(1, 1) prior`;
+        const c1Met = m.windowTests.length >= 20 && m.winPasses >= 18;
+        const c2Met = m.windowTests.length >= 20 && m.cleanPasses >= 15;
+        const c3Met = m.windowTests.length >= 20 && prob80Fixed >= 0.80;
+
+        document.getElementById('cond1-status').textContent = `${m.winPasses} / 18`;
+        document.getElementById('cond1-status').className = `text-xs font-bold ${c1Met ? 'text-emerald-600' : 'text-amber-600'}`;
+        document.getElementById('cond2-status').textContent = `${m.cleanPasses} / 15`;
+        document.getElementById('cond2-status').className = `text-xs font-bold ${c2Met ? 'text-emerald-600' : 'text-amber-600'}`;
+        document.getElementById('cond3-status').textContent = `${(prob80Fixed * 100).toFixed(0)}% / 80%`;
+        document.getElementById('cond3-status').className = `text-xs font-bold ${c3Met ? 'text-emerald-600' : 'text-amber-600'}`;
+
+        if (c1Met && c2Met && c3Met) {
+          banner.className = 'rounded-2xl border p-5 transition-colors bg-emerald-50/90 border-emerald-300';
+          icon.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-emerald-600 text-white font-bold text-lg';
+          icon.textContent = '✓';
+          badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-200 text-emerald-900';
+          badge.textContent = 'Ready to Book Exam';
+          headline.textContent = `Conservative threshold met: ${m.winPasses}/20 passes (${(m.mean * 100).toFixed(1)}% posterior mean)`;
+          desc.textContent = `All three conservative gates passed (${m.cleanPasses} clean passes ≤ 6 pts, Pr(θ ≥ 80%) = ${(prob80Fixed * 100).toFixed(1)}%).`;
+        } else {
+          banner.className = 'rounded-2xl border p-5 transition-colors bg-amber-50/80 border-amber-200';
+          icon.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-amber-100 text-amber-700 font-bold text-lg';
+          icon.textContent = '⏳';
+          badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-200/70 text-amber-900';
+          badge.textContent = 'Keep Practicing';
+          headline.textContent = m.windowTests.length < 20
+            ? `Complete ${20 - m.windowTests.length} more simulated test${20 - m.windowTests.length === 1 ? '' : 's'} to fill your 20-test window`
+            : `Not yet at conservative readiness threshold (${m.winPasses}/20 passes, ${m.cleanPasses}/15 clean)`;
+          desc.textContent = 'Conservative rule: book once you hit ≥ 18/20 passes (mean ≥ 86.4%), ≥ 15 clean passes (≤ 6 pts), and Pr(θ ≥ 80%) ≥ 80%.';
+        }
+      } else {
+        checklist.classList.add('hidden');
+        modeSub.textContent = 'Post-Set-28 Questionnaires • Baseline Beta(33, 12) + final 7 sets';
+        banner.className = 'rounded-2xl border p-5 transition-colors bg-indigo-50/80 border-indigo-200';
+        icon.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-indigo-600 text-white font-bold text-lg';
+        icon.textContent = '📋';
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-200/80 text-indigo-900';
+        badge.textContent = 'Phase 1 Baseline';
+        headline.textContent = `Post-Set-28 Posterior: Beta(${m.alpha}, ${m.beta}) — ${(m.mean * 100).toFixed(1)}% expected pass rate`;
+        desc.textContent = 'Includes 32 passes & 11 fails from Sets 29–70 and 77 plus your 5/7 final questionnaires (Sets 3 & 71–76).';
+      }
+
+      document.getElementById('p1-badge').textContent = m.mode === 'simulated' ? 'Last 20 Window' : 'Cumulative Post-Set-28';
+      document.getElementById('p4-tail-badge').textContent = `Pr(θ ≥ ${t1Pct}%) = ${(probT1 * 100).toFixed(1)}%`;
+      document.getElementById('table-title').textContent = m.mode === 'simulated'
+        ? 'Simulated Test History Log'
+        : 'Final Questionnaires History Log (Sets 3 & 71–76)';
+      renderHistoryTable();
+      drawAllCharts(m, t1);
+    };
+
+    function renderHistoryTable() {
+      const m = computeMetrics();
+      const tbody = document.getElementById('history-tbody');
+      const itemsWithMeta = m.allTests.map((t, idx) => ({
+        test: t,
+        num: idx + 1,
+        traj: m.mode === 'simulated' ? m.trajectory[idx] : m.trajectory[idx + 1],
+        inActiveWindow: m.mode === 'simulated' ? idx >= m.allTests.length - 20 : true
+      }));
+      const filtered = itemsWithMeta.filter(item => {
+        if (appState.filter === 'pass') return item.test.passed;
+        if (appState.filter === 'fail') return !item.test.passed;
+        return true;
+      }).reverse();
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="py-10 px-4 text-center text-sm text-slate-400">No test results logged in this view yet.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => {
+        const t = item.test;
+        const rowBg = item.inActiveWindow ? 'bg-white hover:bg-slate-50' : 'bg-slate-50/60 text-slate-400';
+        const resultPill = t.passed
+          ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">PASS</span>'
+          : '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">FAIL</span>';
+        const marginBadge = !t.passed
+          ? '<span class="text-xs font-medium text-rose-600">Fail</span>'
+          : t.errorPoints <= 6
+            ? '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700">Clean (≤ 6)</span>'
+            : '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-amber-50 text-amber-700">Close (7–10)</span>';
+        return `
+          <tr class="${rowBg}">
+            <td class="py-3 px-4 font-semibold text-slate-700">#${item.num}</td>
+            <td class="py-3 px-4"><div class="font-medium text-slate-800">${escapeHtml(t.label)}</div><div class="text-[11px] text-slate-400">${escapeHtml(t.date)}</div></td>
+            <td class="py-3 px-4">${resultPill}</td>
+            <td class="py-3 px-4 font-semibold text-slate-800">${t.errorPoints} pts</td>
+            <td class="py-3 px-4">${marginBadge}</td>
+            <td class="py-3 px-4 font-medium text-slate-700">${item.traj ? `${item.traj.windowPasses}/${item.traj.windowTotal}` : '—'}</td>
+            <td class="py-3 px-4 font-semibold text-indigo-600">${item.traj ? `${(item.traj.mean * 100).toFixed(1)}%` : '—'}</td>
+            <td class="py-3 px-4 text-xs text-slate-500 max-w-xs truncate">${escapeHtml(t.notes || '—')}</td>
+            <td class="py-3 px-4 text-right"><button type="button" onclick="try{window.deleteTestEntry('${t.id}')}catch(e){}" class="text-xs font-medium text-slate-400 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-rose-50 cursor-pointer">Delete</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function prepareCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(220, rect.width || 360);
+      const h = Math.max(180, rect.height || 240);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+      return { ctx, w, h };
+    }
+
+    function drawAllCharts(m, targetProb) {
+      drawRollingRateChart(m, targetProb);
+      drawPosteriorTrajectoryChart(m, targetProb);
+      drawErrorPointsChart(m);
+      drawBetaPDFChart(m, targetProb);
+    }
+
+    function drawRollingRateChart(m, targetProb) {
+      const canvas = document.getElementById('chart-rolling-rate');
+      if (!canvas) return;
+      const { ctx, w, h } = prepareCanvas(canvas);
+      const pad = { top: 16, right: 16, bottom: 28, left: 40 };
+      const plotW = w - pad.left - pad.right, plotH = h - pad.top - pad.bottom;
+      ctx.strokeStyle = '#f1f5f9'; ctx.fillStyle = '#94a3b8'; ctx.font = '10px Inter, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      [0, 0.25, 0.5, 0.75, 1].forEach(t => {
+        const y = pad.top + plotH * (1 - t);
+        ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + plotW, y); ctx.stroke();
+        ctx.fillText(`${Math.round(t * 100)}%`, pad.left - 6, y);
+      });
+      const targetY = pad.top + plotH * (1 - targetProb);
+      ctx.save(); ctx.strokeStyle = '#f59e0b'; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(pad.left, targetY); ctx.lineTo(pad.left + plotW, targetY); ctx.stroke(); ctx.restore();
+      const pts = m.trajectory;
+      if (!pts.length) { chartHoverMeta.rollingRate = null; return; }
+      const xFor = i => pts.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (pts.length - 1)) * plotW;
+      const yFor = v => pad.top + plotH * (1 - v);
+      if (pts.length > 1) {
+        ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2.25; ctx.beginPath();
+        pts.forEach((p, i) => { const x = xFor(i), y = yFor(p.rollingRate); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+        ctx.stroke();
+      }
+      const coords = [];
+      pts.forEach((p, i) => {
+        const x = xFor(i), y = yFor(p.rollingRate);
+        coords.push({ x, y, data: p });
+        ctx.fillStyle = p.passed ? '#10b981' : '#f43f5e';
+        ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+      });
+      chartHoverMeta.rollingRate = { coords };
+    }
+
+    function drawPosteriorTrajectoryChart(m, targetProb) {
+      const canvas = document.getElementById('chart-posterior-traj');
+      if (!canvas) return;
+      const { ctx, w, h } = prepareCanvas(canvas);
+      const pad = { top: 16, right: 16, bottom: 28, left: 40 };
+      const plotW = w - pad.left - pad.right, plotH = h - pad.top - pad.bottom;
+      ctx.strokeStyle = '#f1f5f9'; ctx.fillStyle = '#94a3b8'; ctx.font = '10px Inter, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      [0, 0.25, 0.5, 0.75, 1].forEach(t => {
+        const y = pad.top + plotH * (1 - t);
+        ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + plotW, y); ctx.stroke();
+        ctx.fillText(`${Math.round(t * 100)}%`, pad.left - 6, y);
+      });
+      const targetY = pad.top + plotH * (1 - targetProb);
+      ctx.save(); ctx.strokeStyle = '#10b981'; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(pad.left, targetY); ctx.lineTo(pad.left + plotW, targetY); ctx.stroke(); ctx.restore();
+      const pts = m.trajectory;
+      if (!pts.length) { chartHoverMeta.posteriorTraj = null; return; }
+      const xFor = i => pts.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (pts.length - 1)) * plotW;
+      const yFor = v => pad.top + plotH * (1 - v);
+      if (pts.length > 1) {
+        ctx.fillStyle = 'rgba(99, 102, 241, 0.14)'; ctx.beginPath();
+        pts.forEach((p, i) => { const x = xFor(i), y = yFor(p.ciHigh); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+        for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(xFor(i), yFor(pts[i].ciLow));
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#4f46e5'; ctx.lineWidth = 2.25; ctx.beginPath();
+        pts.forEach((p, i) => { const x = xFor(i), y = yFor(p.mean); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+        ctx.stroke();
+      }
+      const coords = pts.map((p, i) => ({ x: xFor(i), y: yFor(p.mean), data: p }));
+      chartHoverMeta.posteriorTraj = { coords };
+    }
+
+    function drawErrorPointsChart(m) {
+      const canvas = document.getElementById('chart-error-points');
+      if (!canvas) return;
+      const { ctx, w, h } = prepareCanvas(canvas);
+      const pad = { top: 16, right: 16, bottom: 28, left: 40 };
+      const plotW = w - pad.left - pad.right, plotH = h - pad.top - pad.bottom;
+      const tests = m.allTests;
+      const maxPts = Math.max(15, ...tests.map(t => t.errorPoints + 2));
+      const yFor = pts => pad.top + plotH * (1 - Math.min(maxPts, pts) / maxPts);
+      ctx.strokeStyle = '#f1f5f9'; ctx.fillStyle = '#94a3b8'; ctx.font = '10px Inter, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      [0, 6, 10, maxPts].forEach(tick => {
+        const y = yFor(tick);
+        ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + plotW, y); ctx.stroke();
+        ctx.fillText(`${tick}`, pad.left - 6, y);
+      });
+      if (!tests.length) { chartHoverMeta.errorPoints = null; return; }
+      const slotW = plotW / tests.length, barW = Math.max(4, Math.min(26, slotW * 0.68)), baseY = yFor(0);
+      const bars = tests.map((t, i) => {
+        const cx = pad.left + slotW * (i + 0.5), x = cx - barW / 2;
+        const topY = yFor(Math.max(0.4, t.errorPoints));
+        ctx.fillStyle = !t.passed ? '#f43f5e' : (t.errorPoints > 6 ? '#fbbf24' : '#10b981');
+        ctx.fillRect(x, topY, barW, Math.max(3, baseY - topY));
+        return { x, w: barW, cx, topY, data: t };
+      });
+      chartHoverMeta.errorPoints = { bars, pad, plotW };
+    }
+
+    function drawBetaPDFChart(m, targetProb) {
+      const canvas = document.getElementById('chart-beta-pdf');
+      if (!canvas) return;
+      const { ctx, w, h } = prepareCanvas(canvas);
+      const pad = { top: 16, right: 16, bottom: 28, left: 36 };
+      const plotW = w - pad.left - pad.right, plotH = h - pad.top - pad.bottom;
+      const N = 200, xs = [], ys = [];
+      let maxY = 0;
+      for (let i = 0; i <= N; i++) {
+        const x = 0.002 + (0.996 * i) / N;
+        const y = betaPDF(x, m.alpha, m.beta);
+        xs.push(x); ys.push(y);
+        if (isFinite(y) && y > maxY) maxY = y;
+      }
+      if (maxY <= 0) maxY = 1;
+      const toX = x => pad.left + x * plotW;
+      const toY = y => pad.top + plotH - (y / (maxY * 1.12)) * plotH;
+
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i <= N; i++) {
+        if (xs[i] >= targetProb) {
+          if (!started) { ctx.moveTo(toX(targetProb), pad.top + plotH); started = true; }
+          ctx.lineTo(toX(xs[i]), toY(ys[i]));
+        }
+      }
+      if (started) { ctx.lineTo(toX(1), pad.top + plotH); ctx.closePath(); ctx.fillStyle = 'rgba(16,185,129,0.24)'; ctx.fill(); }
+
+      ctx.strokeStyle = '#4f46e5'; ctx.lineWidth = 2.25; ctx.beginPath();
+      for (let i = 0; i <= N; i++) { const px = toX(xs[i]), py = toY(ys[i]); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+      ctx.stroke();
+
+      const tx = toX(targetProb);
+      ctx.save(); ctx.strokeStyle = '#059669'; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(tx, pad.top); ctx.lineTo(tx, pad.top + plotH); ctx.stroke(); ctx.restore();
+      chartHoverMeta.betaPdf = { pad, plotW, plotH, alpha: m.alpha, beta: m.beta };
+    }
+
+    function bindChartTooltips() {
+      const bind = (canvasId, tipId, handler) => {
+        const c = document.getElementById(canvasId), tip = document.getElementById(tipId);
+        if (!c || !tip) return;
+        c.addEventListener('mousemove', e => {
+          const rect = c.getBoundingClientRect();
+          handler(e.clientX - rect.left, rect, tip);
+        });
+        c.addEventListener('mouseleave', () => tip.classList.add('hidden'));
+      };
+      bind('chart-rolling-rate', 'tip-rolling-rate', (mx, rect, tip) => {
+        const meta = chartHoverMeta.rollingRate;
+        if (!meta || !meta.coords.length) return;
+        let best = meta.coords[0];
+        meta.coords.forEach(pt => { if (Math.abs(mx - pt.x) < Math.abs(mx - best.x)) best = pt; });
+        tip.textContent = `${best.data.label}: ${(best.data.rollingRate * 100).toFixed(1)}%`;
+        tip.style.left = `${Math.min(rect.width - 150, Math.max(8, best.x - 40))}px`;
+        tip.style.top = `${Math.max(8, best.y - 30)}px`;
+        tip.classList.remove('hidden');
+      });
+      bind('chart-posterior-traj', 'tip-posterior-traj', (mx, rect, tip) => {
+        const meta = chartHoverMeta.posteriorTraj;
+        if (!meta || !meta.coords.length) return;
+        let best = meta.coords[0];
+        meta.coords.forEach(pt => { if (Math.abs(mx - pt.x) < Math.abs(mx - best.x)) best = pt; });
+        tip.textContent = `${best.data.label}: E[θ]=${(best.data.mean * 100).toFixed(1)}%`;
+        tip.style.left = `${Math.min(rect.width - 160, Math.max(8, best.x - 40))}px`;
+        tip.style.top = `${Math.max(8, best.y - 30)}px`;
+        tip.classList.remove('hidden');
+      });
+      bind('chart-error-points', 'tip-error-points', (mx, rect, tip) => {
+        const meta = chartHoverMeta.errorPoints;
+        if (!meta || !meta.bars.length) return;
+        let best = meta.bars[0];
+        meta.bars.forEach(b => { if (Math.abs(mx - b.cx) < Math.abs(mx - best.cx)) best = b; });
+        tip.textContent = `${best.data.label}: ${best.data.errorPoints} pts`;
+        tip.style.left = `${Math.min(rect.width - 140, Math.max(8, best.cx - 40))}px`;
+        tip.style.top = `${Math.max(8, best.topY - 28)}px`;
+        tip.classList.remove('hidden');
+      });
+      bind('chart-beta-pdf', 'tip-beta-pdf', (mx, rect, tip) => {
+        const meta = chartHoverMeta.betaPdf;
+        if (!meta) return;
+        const theta = Math.max(0.01, Math.min(0.99, (mx - meta.pad.left) / meta.plotW));
+        const tail = 1 - betaCDF(theta, meta.alpha, meta.beta);
+        tip.textContent = `Pr(θ ≥ ${(theta * 100).toFixed(0)}%) = ${(tail * 100).toFixed(1)}%`;
+        tip.style.left = `${Math.min(rect.width - 170, Math.max(8, mx - 60))}px`;
+        tip.style.top = '10px';
+        tip.classList.remove('hidden');
+      });
+    }
+
+    /**
+     * ============================================================================
+     * SIMPLE VIEW CONTROLLER & CHARTS
+     * ============================================================================
+     */
+    window.syncSimpleFromPoints = function syncSimpleFromPoints() {
+      const pts = parseInt(document.getElementById('simple-error-points').value, 10) || 0;
+      const twoFive = document.getElementById('simple-two-five-pt').checked;
+      const maxPts = appState.simpleSettings ? appState.simpleSettings.maxErrorPoints : 10;
+      window.setSimpleManualResult(pts <= maxPts && !twoFive);
+    };
+
+    window.setSimpleManualResult = function setSimpleManualResult(passed) {
+      simpleManualPass = passed;
+      document.getElementById('simple-btn-pass').className = passed
+        ? 'py-3 px-3 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer'
+        : 'py-3 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 font-bold text-sm flex items-center justify-center gap-1.5 hover:bg-slate-50 cursor-pointer';
+      document.getElementById('simple-btn-fail').className = !passed
+        ? 'py-3 px-3 rounded-xl border-2 border-rose-600 bg-rose-50 text-rose-800 font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer'
+        : 'py-3 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 font-bold text-sm flex items-center justify-center gap-1.5 hover:bg-slate-50 cursor-pointer';
+    };
+
+    window.handleSimpleAddResult = function handleSimpleAddResult(event) {
+      event.preventDefault();
+      const pts = Math.max(0, parseInt(document.getElementById('simple-error-points').value, 10) || 0);
+      const twoFive = document.getElementById('simple-two-five-pt').checked;
+      const notes = document.getElementById('simple-notes').value.trim();
+      const todayStr = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      appState.simulatedTests.push({
+        id: 'sim_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        label: `Sim #${appState.simulatedTests.length + 1}`,
+        date: todayStr,
+        errorPoints: pts,
+        twoFivePtErrors: twoFive,
+        passed: simpleManualPass,
+        notes
+      });
+      appState.isDemoData = false;
+      saveState();
+      document.getElementById('simple-notes').value = '';
+      document.getElementById('simple-two-five-pt').checked = false;
+      document.getElementById('simple-error-points').value = '0';
+      window.syncSimpleFromPoints();
+      showToast(simpleManualPass ? 'Pass logged.' : 'Fail logged.', simpleManualPass ? 'emerald' : 'rose');
+      window.updateSimpleDashboard();
+    };
+
+    window.toggleSimpleSettings = function toggleSimpleSettings() {
+      const panel = document.getElementById('simple-settings-panel');
+      const isHidden = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !isHidden);
+      document.getElementById('simple-settings-toggle').setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+      document.getElementById('simple-settings-chevron').style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+    };
+
+    window.saveSimpleSettings = function saveSimpleSettings() {
+      const maxPts = Math.max(0, Math.min(100, parseInt(document.getElementById('setting-max-pts').value, 10) || 10));
+      const safePts = Math.max(0, Math.min(maxPts, parseInt(document.getElementById('setting-safe-pts').value, 10) || 6));
+      const winSize = Math.max(5, Math.min(100, parseInt(document.getElementById('setting-window-size').value, 10) || 20));
+      appState.simpleSettings = { maxErrorPoints: maxPts, safeMarginPoints: safePts, windowSize: winSize };
+      saveState();
+      window.syncSimpleFromPoints();
+      window.updateSimpleDashboard();
+      showToast('Settings saved.', 'slate');
+    };
+
+    window.promptSimpleNewExamReset = function () { document.getElementById('simple-reset-confirm').classList.remove('hidden'); };
+    window.cancelSimpleNewExamReset = function () { document.getElementById('simple-reset-confirm').classList.add('hidden'); };
+    window.confirmSimpleNewExamReset = function () {
+      appState.simulatedTests = [];
+      appState.isDemoData = false;
+      appState.simpleSettings = { maxErrorPoints: 10, safeMarginPoints: 6, windowSize: 20 };
+      saveState();
+      window.cancelSimpleNewExamReset();
+      window.updateSimpleDashboard();
+      showToast('Reset for a new exam.', 'slate');
+    };
+
+    window.updateSimpleDashboard = function updateSimpleDashboard() {
+      const s = appState.simpleSettings || { maxErrorPoints: 10, safeMarginPoints: 6, windowSize: 20 };
+      const W = s.windowSize, safeLimit = s.safeMarginPoints, maxLimit = s.maxErrorPoints;
+      document.getElementById('setting-max-pts').value = maxLimit;
+      document.getElementById('setting-safe-pts').value = safeLimit;
+      document.getElementById('setting-window-size').value = W;
+      document.getElementById('simple-rule-hint').textContent = `Pass limit: ≤ ${maxLimit} error points (comfortable buffer: ≤ ${safeLimit} pts)`;
+
+      const tests = appState.simulatedTests;
+      const win = tests.slice(-W);
+      const passes = win.filter(t => t.passed).length;
+      const fails = win.length - passes;
+      const cleanPasses = win.filter(t => t.passed && t.errorPoints <= safeLimit).length;
+      const goalPasses = Math.ceil(W * 0.90), goalClean = Math.ceil(W * 0.75);
+      const alpha = 1 + passes, beta = 1 + fails;
+      const estChance = alpha / (alpha + beta);
+      const probAbove80 = 1 - betaCDF(0.80, alpha, beta);
+      const isReady = win.length >= W && passes >= goalPasses && cleanPasses >= goalClean && probAbove80 >= 0.80;
+
+      document.getElementById('simple-kpi-chance').textContent = `${Math.round(estChance * 100)}%`;
+      document.getElementById('simple-kpi-passes-label').textContent = `Recent Passes (Last ${W})`;
+      document.getElementById('simple-kpi-passes').textContent = `${passes} / ${win.length}`;
+      document.getElementById('simple-kpi-passes-goal').textContent = `goal: ${goalPasses} / ${W}`;
+      document.getElementById('simple-kpi-clean-label').textContent = `Comfortable Passes (≤ ${safeLimit} pts)`;
+      document.getElementById('simple-kpi-clean').textContent = `${cleanPasses} / ${goalClean}`;
+
+      const banner = document.getElementById('simple-readiness-banner');
+      const icon = document.getElementById('simple-readiness-icon');
+      const badge = document.getElementById('simple-readiness-badge');
+      const headline = document.getElementById('simple-readiness-headline');
+      document.getElementById('simple-window-tag').textContent = `Tracking your last ${W} practice tests`;
+
+      if (isReady) {
+        banner.className = 'rounded-2xl border p-5 transition-colors bg-emerald-50/90 border-emerald-300';
+        icon.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-emerald-600 text-white font-bold text-lg';
+        icon.textContent = '✓';
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-200 text-emerald-900';
+        badge.textContent = 'Ready to Book';
+        headline.textContent = 'Ready to book your exam!';
+      } else {
+        banner.className = 'rounded-2xl border p-5 transition-colors bg-amber-50/80 border-amber-200';
+        icon.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-amber-100 text-amber-700 font-bold text-lg';
+        icon.textContent = '⏳';
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-200/70 text-amber-900';
+        badge.textContent = 'Not Ready Yet';
+        headline.textContent = win.length < W
+          ? `Not ready yet: take ${W - win.length} more practice test${W - win.length === 1 ? '' : 's'} to complete your ${W}-test check`
+          : `Not ready yet: ${passes}/${goalPasses} passes and ${cleanPasses}/${goalClean} comfortable passes`;
+      }
+
+      const tbody = document.getElementById('simple-history-tbody');
+      document.getElementById('simple-total-count').textContent = `${tests.length} test${tests.length === 1 ? '' : 's'}`;
+      if (!tests.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-10 px-4 text-center text-sm text-slate-400">No practice tests logged yet.</td></tr>';
+      } else {
+        tbody.innerHTML = tests.map((t, idx) => ({ t, num: idx + 1 })).reverse().map(item => {
+          const t = item.t;
+          const pill = t.passed
+            ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Pass</span>'
+            : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">Fail</span>';
+          const margin = !t.passed
+            ? '<span class="text-xs font-medium text-rose-700">Failed</span>'
+            : t.errorPoints <= safeLimit
+              ? '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700">Comfortable</span>'
+              : '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-amber-50 text-amber-700">Close</span>';
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-3 px-4 font-semibold text-slate-800">Test #${item.num}</td>
+              <td class="py-3 px-4">${pill}</td>
+              <td class="py-3 px-4 font-semibold text-slate-800">${t.errorPoints} pts</td>
+              <td class="py-3 px-4">${margin}</td>
+              <td class="py-3 px-4 text-xs text-slate-500 max-w-xs truncate">${escapeHtml(t.notes || '—')}</td>
+              <td class="py-3 px-4 text-right"><button type="button" onclick="try{window.deleteTestEntry('${t.id}')}catch(e){}" class="text-xs font-medium text-slate-400 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-rose-50 cursor-pointer">Delete</button></td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      drawSimpleTrendChart(tests, W);
+      drawSimplePointsChart(tests, safeLimit, maxLimit);
+    };
+
+    function drawSimpleTrendChart(tests, windowSize) {
+      const canvas = document.getElementById('simple-chart-trend');
+      if (!canvas) return;
+      const { ctx, w, h } = prepareCanvas(canvas);
+      const pad = { top: 18, right: 16, bottom: 28, left: 40 };
+      const plotW = w - pad.left - pad.right, plotH = h - pad.top - pad.bottom;
+      ctx.strokeStyle = '#f1f5f9'; ctx.fillStyle = '#94a3b8'; ctx.font = '10px Inter, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      [0, 0.25, 0.5, 0.75, 1].forEach(tick => {
+        const y = pad.top + plotH * (1 - tick);
+        ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + plotW, y); ctx.stroke();
+        ctx.fillText(`${Math.round(tick * 100)}%`, pad.left - 6, y);
+      });
+      const goalY = pad.top + plotH * (1 - 0.90);
+      ctx.save(); ctx.strokeStyle = '#f59e0b'; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(pad.left, goalY); ctx.lineTo(pad.left + plotW, goalY); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = '#b45309'; ctx.font = 'bold 10px Inter, sans-serif'; ctx.textAlign = 'left'; ctx.fillText('Goal: 90%', pad.left + 6, goalY - 8);
+      if (!tests.length) return;
+      const points = tests.map((_, idx) => {
+        const slice = tests.slice(Math.max(0, idx + 1 - windowSize), idx + 1);
+        return { rate: slice.filter(x => x.passed).length / slice.length, passed: tests[idx].passed };
+      });
+      const xFor = i => points.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (points.length - 1)) * plotW;
+      const yFor = v => pad.top + plotH * (1 - v);
+      if (points.length > 1) {
+        ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2.5; ctx.beginPath();
+        points.forEach((p, i) => { const x = xFor(i), y = yFor(p.rate); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+        ctx.stroke();
+      }
+      points.forEach((p, i) => {
+        ctx.fillStyle = p.passed ? '#10b981' : '#f43f5e';
+        ctx.beginPath(); ctx.arc(xFor(i), yFor(p.rate), 4.2, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+
+    function drawSimplePointsChart(tests, safeLimit, maxLimit) {
+      const canvas = document.getElementById('simple-chart-points');
+      if (!canvas) return;
+      const { ctx, w, h } = prepareCanvas(canvas);
+      const pad = { top: 18, right: 16, bottom: 28, left: 40 };
+      const plotW = w - pad.left - pad.right, plotH = h - pad.top - pad.bottom;
+      const maxYVal = Math.max(maxLimit + 5, 15, ...tests.map(t => t.errorPoints + 2));
+      const yFor = pts => pad.top + plotH * (1 - Math.min(maxYVal, pts) / maxYVal);
+      ctx.strokeStyle = '#f1f5f9'; ctx.fillStyle = '#94a3b8'; ctx.font = '10px Inter, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      [0, safeLimit, maxLimit, maxYVal].forEach(tick => {
+        const y = yFor(tick);
+        ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + plotW, y); ctx.stroke();
+        ctx.fillText(`${tick}`, pad.left - 6, y);
+      });
+      const ySafe = yFor(safeLimit), yLimit = yFor(maxLimit);
+      ctx.save(); ctx.strokeStyle = '#10b981'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(pad.left, ySafe); ctx.lineTo(pad.left + plotW, ySafe); ctx.stroke(); ctx.restore();
+      ctx.save(); ctx.strokeStyle = '#f43f5e'; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(pad.left, yLimit); ctx.lineTo(pad.left + plotW, yLimit); ctx.stroke(); ctx.restore();
+      if (!tests.length) return;
+      const slotW = plotW / tests.length, barW = Math.max(4, Math.min(28, slotW * 0.68)), baseY = yFor(0);
+      tests.forEach((t, i) => {
+        const x = pad.left + slotW * (i + 0.5) - barW / 2;
+        const topY = yFor(Math.max(0.4, t.errorPoints));
+        ctx.fillStyle = !t.passed ? '#f43f5e' : (t.errorPoints > safeLimit ? '#fbbf24' : '#10b981');
+        ctx.fillRect(x, topY, barW, Math.max(3, baseY - topY));
+      });
+    }
+
+    /**
+     * ============================================================================
+     * BACKUP, HASH URL, EXPORT, IMPORT & RESET
+     * ============================================================================
+     */
+    window.loadDemoData = function () {
+      const v = appState.viewMode, m = appState.activeMode;
+      appState = createDemoState(); appState.viewMode = v; appState.activeMode = m;
+      saveState(); window.switchViewMode(v); showToast('Demo data loaded.', 'indigo');
+    };
+    window.promptClearAllData = function () {
+      pendingResetType = 'all';
+      document.getElementById('reset-confirm-text').textContent = 'Clear all entries in both tabs?';
+      document.getElementById('reset-confirm-box').classList.remove('hidden');
+    };
+    window.promptResetMode = function () {
+      pendingResetType = 'tab';
+      document.getElementById('reset-confirm-text').textContent = 'Clear all entries in current tab?';
+      document.getElementById('reset-confirm-box').classList.remove('hidden');
+    };
+    window.cancelResetMode = function () { pendingResetType = null; document.getElementById('reset-confirm-box').classList.add('hidden'); };
+    window.confirmResetAction = function () {
+      const v = appState.viewMode, m = appState.activeMode;
+      if (pendingResetType === 'all') { appState = createBlankState(); appState.viewMode = v; appState.activeMode = m; }
+      else if (appState.activeMode === 'simulated') appState.simulatedTests = [];
+      else appState.questionnaireTests = [];
+      appState.isDemoData = false; saveState(); window.cancelResetMode(); window.updateDashboard(); showToast('Cleared.', 'slate');
+    };
+    window.exportJSON = function () {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `bayesian_exam_log_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      showToast('JSON exported.', 'emerald');
+    };
+    window.exportCSV = function () {
+      const m = computeMetrics();
+      const lines = ['Mode,Test_Number,Label,Date,Result,Error_Points,Notes'];
+      m.allTests.forEach((t, idx) => lines.push(`${m.mode},${idx + 1},"${t.label}","${t.date}",${t.passed ? 'PASS' : 'FAIL'},${t.errorPoints},"${(t.notes || '').replace(/"/g, '""')}"`));
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `bayesian_exam_${m.mode}.csv`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      showToast('CSV exported.', 'emerald');
+    };
+    window.importJSON = function (event) {
+      const file = event.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const v = appState.viewMode;
+          appState = normalizeState(parsed); appState.viewMode = v;
+          saveState(); window.switchViewMode(v); showToast('JSON imported.', 'emerald');
+        } catch (err) { showToast('Invalid JSON file.', 'rose'); }
+      };
+      reader.readAsText(file); event.target.value = '';
+    };
+    window.copyHashShareUrl = function () {
+      const hash = encodeHashState(appState);
+      if (!hash) { showToast('Dataset too large for URL hash; use Copy Code.', 'amber'); return; }
+      const fullUrl = window.location.href.split('#')[0] + hash;
+      const ta = document.createElement('textarea'); ta.value = fullUrl; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast('Hash URL copied.', 'emerald'); } catch (e) { showToast('Copy failed.', 'rose'); }
+      document.body.removeChild(ta);
+    };
+    window.openBackupModal = function (mode) {
+      const ta = document.getElementById('backup-code-textarea');
+      ta.value = mode === 'copy' ? JSON.stringify(appState) : '';
+      document.getElementById('backup-modal').classList.remove('hidden');
+      ta.focus(); if (mode === 'copy') ta.select();
+    };
+    window.closeBackupModal = function () { document.getElementById('backup-modal').classList.add('hidden'); };
+    window.copyBackupCodeToClipboard = function () {
+      const ta = document.getElementById('backup-code-textarea');
+      if (!ta.value.trim()) ta.value = JSON.stringify(appState);
+      ta.focus(); ta.select();
+      try { document.execCommand('copy'); showToast('Backup code copied.', 'emerald'); } catch (e) { showToast('Select & copy manually.', 'indigo'); }
+    };
+    window.restoreFromBackupCode = function (strategy) {
+      const ta = document.getElementById('backup-code-textarea');
+      if (!ta.value.trim()) { showToast('Paste a backup code first.', 'rose'); return; }
+      try {
+        const incoming = normalizeState(JSON.parse(ta.value.trim()));
+        const v = appState.viewMode;
+        if (strategy === 'merge') {
+          appState.simulatedTests = mergeTestLists(appState.simulatedTests, incoming.simulatedTests, true);
+          appState.questionnaireTests = mergeTestLists(appState.questionnaireTests, incoming.questionnaireTests, false);
+          if (incoming.simulatedTests.length > 0 && !incoming.isDemoData) appState.isDemoData = false;
+        } else {
+          appState = incoming; appState.viewMode = v;
+        }
+        saveState(); window.closeBackupModal(); window.switchViewMode(v); showToast('Backup restored.', 'emerald');
+      } catch (e) { showToast('Invalid backup code.', 'rose'); }
+    };
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
+    function showToast(message, tone) {
+      const c = document.getElementById('toast-container');
+      const d = document.createElement('div');
+      const map = { emerald: 'bg-emerald-900 text-white border-emerald-700', rose: 'bg-rose-900 text-white border-rose-700', indigo: 'bg-indigo-900 text-white border-indigo-700', slate: 'bg-slate-900 text-white border-slate-700', amber: 'bg-amber-900 text-white border-amber-700' };
+      d.className = `px-4 py-2.5 rounded-xl border text-xs font-medium shadow-lg transition-opacity duration-300 ${map[tone] || map.slate}`;
+      d.textContent = message;
+      c.appendChild(d);
+      setTimeout(() => { d.style.opacity = '0'; setTimeout(() => d.remove(), 300); }, 2800);
+    }
+
+    window.addEventListener('resize', () => {
+      if (appState.viewMode === 'simple') window.updateSimpleDashboard();
+      else if (latestMetrics) {
+        const t1 = Math.max(1, Math.min(99, parseInt(document.getElementById('target1-input').value, 10) || 80)) / 100;
+        drawAllCharts(latestMetrics, t1);
+      }
+    });
+
+    async function bootstrapApp() {
+      try {
+        const idbState = await readIDBState();
+        if (idbState && typeof idbState === 'object') {
+          const normIdb = normalizeState(idbState);
+          const before = appState.simulatedTests.length;
+          appState.simulatedTests = mergeTestLists(appState.simulatedTests, normIdb.simulatedTests, true);
+          appState.questionnaireTests = mergeTestLists(appState.questionnaireTests, normIdb.questionnaireTests, false);
+          if (appState.simulatedTests.length > before) {
+            safeLocalSet(PRIMARY_STORAGE_KEY, JSON.stringify(appState));
+          }
+        }
+      } catch (e) {}
+
+      updateStorageDiagnostics();
+      bindChartTooltips();
+      window.syncPassFailFromPoints();
+      window.syncSimpleFromPoints();
+      window.switchViewMode(appState.viewMode || 'simple');
+      saveState();
+    }
+
+    if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', bootstrapApp);
+    else bootstrapApp();
+  </script>
+</body>
+</html>
